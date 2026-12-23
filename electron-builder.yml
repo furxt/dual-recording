@@ -3,6 +3,8 @@ productName: 双录工具
 directories:
   buildResources: build
 files:
+  - '!*.tsbuildinfo'
+  - '!scripts/*'
   - '!**/.vscode/*'
   - '!src/*'
   - '!videos/*'

@@ -1,7 +1,7 @@
 import { app, BrowserWindow, dialog, Menu } from 'electron'
 import { electronApp, optimizer, is, platform } from '@electron-toolkit/utils'
 import { commonUtil, windowUtil, trayUtil } from './utils'
-import { logger } from './utils/logger'
+import { cleanOldLogs, logger } from './utils/logger'
 import icon from '../../resources/icon.png?asset'
 import windowsTray from '../../resources/windowsTray.png?asset'
 import './ipcmain'
@@ -64,6 +64,10 @@ export let startByApp = true
 // 通过浏览器打开应用时传递进来的参数，理论上来说这里应该支持多个类型，每个业务类型都应该有对应的处理逻辑
 export let openParam: object
 app.whenReady().then(async () => {
+  if (!is.dev) {
+    cleanOldLogs()
+  }
+
   const protocols = 'dualrecording://'
   const argArr = process.argv
   for (const str of argArr) {

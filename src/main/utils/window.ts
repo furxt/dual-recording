@@ -5,6 +5,7 @@ import { CONF_WINDOW_SIZE, CLOSE_WINDOW } from '@common/constants'
 import { checkFfmpegHomePath } from './ffmpeg'
 import { sendApp } from './send'
 import { windowSizeArray } from './common'
+import { logger } from './logger'
 import { join } from 'path'
 
 export const createMainWindow = async (icon: NativeImage | string): Promise<BrowserWindow> => {
@@ -50,6 +51,61 @@ export const createMainWindow = async (icon: NativeImage | string): Promise<Brow
     shell.openExternal(details.url)
     return { action: 'deny' }
   })
+
+  // 仅打包后启用白屏排查日志，开发环境完全不介入
+  if (!is.dev) {
+    const webContents = mainWindow.webContents
+    const preloadPath = join(__dirname, '../preload/index.js')
+    const rendererPath = join(__dirname, '../renderer/index.html')
+    logger.info('主窗口初始化', { preloadPath, rendererPath })
+
+    webContents.on(
+      'did-fail-load',
+      (_event, errorCode, errorDescription, validatedURL, isMainFrame) => {
+        logger.error(
+          `[页面加载失败] errorCode=${errorCode} errorDescription=${errorDescription} url=${validatedURL} isMainFrame=${isMainFrame}`
+        )
+      }
+    )
+
+    webContents.on('preload-error', (_event, failedPath, error) => {
+      logger.error(`[preload 加载失败] ${failedPath}`, error)
+    })
+
+    webContents.on('render-process-gone', (_event, details) => {
+      logger.error(`[渲染进程异常退出] reason=${details.reason} exitCode=${details.exitCode}`)
+    })
+
+    webContents.on('console-message', (_event, level, message, line, sourceId) => {
+      if (level < 2) return
+      // electron-vite bytecodePlugin 生成的 preload loader 使用 vm 模块触发的已知弃用警告，忽略即可
+      if (message.includes('The vm module of Node.js is deprecated in the renderer process')) return
+      const levelName = level === 3 ? 'error' : 'warning'
+      const text = `[渲染进程控制台 ${levelName}] ${message} (${sourceId}:${line})`
+      if (level === 3) {
+        logger.error(text)
+      } else {
+        logger.warn(text)
+      }
+    })
+
+    webContents.on('did-finish-load', () => {
+      logger.info(`[页面加载完成] ${webContents.getURL()}`)
+      setTimeout(async () => {
+        if (!mainWindow || mainWindow.isDestroyed()) return
+        try {
+          const state = await webContents.executeJavaScript(`({
+            title: document.title,
+            appChildren: document.getElementById('app')?.childElementCount ?? -1,
+            bodyTextLength: (document.body?.innerText ?? '').length
+          })`)
+          logger.info('[渲染页面状态]', state)
+        } catch (error) {
+          logger.error('[检查渲染页面状态失败]', error)
+        }
+      }, 1500)
+    })
+  }
 
   // HMR for renderer base on electron-vite cli.
   // Load the remote URL for development or the local html file for production.

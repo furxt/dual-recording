@@ -1,0 +1,8 @@
+shamefullyHoist: true
+allowBuilds:
+  '@parcel/watcher': true
+  electron: true
+  electron-winstaller: true
+  esbuild: true
+minimumReleaseAgeExclude:
+  - axios@1.23.0

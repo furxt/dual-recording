@@ -134,7 +134,6 @@ import type { LoadingInstance } from 'element-plus/es/components/loading/src/loa
 import type { NotificationHandle } from 'element-plus'
 import type { IpcRendererEvent } from 'electron/renderer'
 import { v4 as uuidv4 } from 'uuid'
-import { dayjs } from 'element-plus'
 import { GoAhead, Logout, PauseOne, Setting, Upload, Video } from '@icon-park/vue-next'
 import { useGlobalConfigStore } from '@renderer/stores'
 import { progressConstant } from '@renderer/constants'
@@ -154,6 +153,11 @@ import {
   CONF_WINDOW_SIZE,
   RECORD_LOG
 } from '@common/constants'
+
+const padZero = (value: number): string => String(value).padStart(2, '0')
+const formatDateTime = (date = new Date()): string => {
+  return `${date.getFullYear()}-${padZero(date.getMonth() + 1)}-${padZero(date.getDate())} ${padZero(date.getHours())}:${padZero(date.getMinutes())}:${padZero(date.getSeconds())}`
+}
 
 const conf = new Conf()
 const showTransCodeProgress = ref(false)
@@ -374,7 +378,7 @@ let lastUpdateTime = 0
 let beginTime = ''
 const FRAME_RATE = 30 // 目标帧率，例如 30fps
 const FRAME_INTERVAL = 1000 / FRAME_RATE // 每帧间隔时间（ms）
-let lastDisplayedTime = dayjs().format('YYYY-MM-DD HH:mm:ss') // 初始化为当前时间
+let lastDisplayedTime = formatDateTime() // 初始化为当前时间
 
 const drawOverlay = (timestamp: number): void => {
   const video = videoRef.value
@@ -406,8 +410,7 @@ const drawOverlay = (timestamp: number): void => {
     ctx.drawImage(video, x, y, video.videoWidth * scale, video.videoHeight * scale)
 
     // 实时时间戳更新（每秒一次）
-    const currentTime =
-      timestamp - lastUpdateTime >= 950 ? dayjs().format('YYYY-MM-DD HH:mm:ss') : lastDisplayedTime
+    const currentTime = timestamp - lastUpdateTime >= 950 ? formatDateTime() : lastDisplayedTime
     if (currentTime !== lastDisplayedTime) {
       lastUpdateTime = timestamp
       lastDisplayedTime = currentTime
@@ -457,7 +460,7 @@ const startRecording = async (): Promise<void> => {
   isRecording.value = true
   showRed.value = true
   isPaused.value = false
-  beginTime = dayjs().format('YYYY-MM-DD HH:mm:ss')
+  beginTime = formatDateTime()
 
   // 获取原始音视频轨道
   // const videoTrack = mediaStream.getVideoTracks()[0]
